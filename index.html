@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحويل الوصف إلى فيديو أنميشن (WebM)</title>
+<style>
+  :root {
+    --bg: #0f1220; --card: #141a36; --border: #1f2344; --text: #e9ecff; --muted: #9fb0ff; --accent: #5a6cff; --accent2:#1cc86e;
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,"Segoe UI",Tahoma; }
+  .container { max-width:1100px; margin:0 auto; padding:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+  h1 { font-size:18px; margin:0 0 12px; }
+  textarea, input[type="text"], input[type="number"], select {
+    width:100%; padding:10px; border-radius:10px; border:1px solid var(--border); background:#0b0e1d; color:var(--text); outline:none;
+  }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .col { flex:1 1 300px; }
+  .btn { padding:10px 14px; border:0; border-radius:10px; cursor:pointer; background:var(--accent); color:#fff; font-weight:600; }
+  .btn.secondary { background:#1f2344; color:var(--muted); }
+  .btn.success { background:var(--accent2); color:#053; }
+  .muted { color:var(--muted); font-size:12px; }
+  #preview { width:100%; max-height:60vh; border:1px solid var(--border); border-radius:12px; background:#0b0e1d; display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+  label { display:block; margin-bottom:6px; }
+  .small { font-size:12px; opacity:.8; }
+  .hint { border-left:3px solid var(--accent); padding-left:10px; margin-top:6px; }
+  .progress { height:10px; background:#2a2f55; border-radius:999px; overflow:hidden; }
+  .bar { height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .3s; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>تحويل الوصف إلى فيديو أنميشن</h1>
+      <p class="muted">اكتب وصفك بنقاط أو أسطر؛ كل سطر مشهد منفصل. يمكن إضافة صور لكل مشهد بفصل النص عن رابط الصورة بعلامة |.</p>
+      <div class="hint small">
+        مثال: <br>
+        - مقدمة عن المشروع | https://images.unsplash.com/photo-...
+        <br>- ميزة السرعة والتوافق
+        <br>- الخلاصة والشكر | https://images.unsplash.com/photo-...
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="col">
+          <label>الوصف (سطر لكل مشهد)</label>
+          <textarea id="script" rows="8" placeholder="اكتب الوصف هنا..."></textarea>
+        </div>
+        <div class="col">
+          <label>صور خلفية إضافية (اختياري، كل سطر رابط صورة)</label>
+          <textarea id="images" rows="8" placeholder="رابط_صورة_1\nرابط_صورة_2"></textarea>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:12px;">
+        <div>
+          <label>مدة المشهد (ثانية)</label>
+          <input id="sceneDur" type="number" min="2" max="30" value="6">
+        </div>
+        <div>
+          <label>دقة الفيديو</label>
+          <select id="res">
+            <option value="1280x720">1280x720 (HD)</option>
+            <option value="1920x1080">1920x1080 (Full HD)</option>
+            <option value="854x480">854x480 (SD)</option>
+            <option value="1080x1920">1080x1920 (عمودي)</option>
+          </select>
+        </div>
+        <div>
+          <label>معدل الإطارات (FPS)</label>
+          <input id="fps" type="number" min="15" max="60" value="30">
+        </div>
+        <div>
+          <label>نمط الحركة</label>
+          <select id="motion">
+            <option value="kenburns">Ken Burns (تكبير/تحريك بسيط)</option>
+            <option value="pan">Pan (انزلاق أفقي/عمودي)</option>
+            <option value="zoom">Zoom (تكبير/تصغير)</option>
+            <option value="none">بدون حركة</option>
+          </select>
+        </div>
+        <div>
+          <label>نمط الخلفية</label>
+          <select id="bgStyle">
+            <option value="gradient">تدرج متحرك</option>
+            <option value="image">صور خارجية</option>
+            <option value="solid">لون ثابت</option>
+          </select>
+        </div>
+        <div>
+          <label>حجم النص</label>
+          <input id="fontSize" type="number" min="18" max="72" value="36">
+        </div>
+        <div>
+          <label>تحميل موسيقى خلفية (اختياري)</label>
+          <input id="music" type="file" accept="audio/*">
+          <span class="small muted">سيتم مزج الصوت في الفيديو أثناء التسجيل.</span>
+        </div>
+        <div>
+          <label>فواصل وانتقالات</label>
+          <select id="transition">
+            <option value="fade">تلاشي</option>
+            <option value="slide">انزلاق</option>
+            <option value="none">بدون</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <div class="col">
+          <button id="start" class="btn">إنشاء الفيديو</button>
+          <button id="stop" class="btn secondary" disabled>إيقاف/إنهاء</button>
+        </div>
+        <div class="col">
+          <div class="progress"><div id="bar" class="bar"></div></div>
+          <div id="status" class="muted" style="margin-top:6px;">جاهز.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>معاينة مباشرة</label>
+      <canvas id="preview"></canvas>
+      <div class="row" style="margin-top:10px;">
+        <div class="col">
+          <a id="download" class="btn success" style="display:none;" href="#" download="animation.webm">تنزيل الفيديو</a>
+        </div>
+        <div class="col">
+          <p class="muted small">صيغة الإخراج WebM VP9/VP8 حسب المتصفح. إذا أردت MP4، استخدم تحويل خارجي (FFmpeg).</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="muted">نصيحة سرعة</h2>
+      <p class="muted small">قلل الدقة أو مدة المشهد إذا كان جهازك ضعيفًا. يمكنك إنشاء الفيديو على دقة 720p ثم تحويله لاحقًا إلى 1080p.</p>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('preview');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('start');
+  const stopBtn = document.getElementById('stop');
+  const bar = document.getElementById('bar');
+  const statusEl = document.getElementById('status');
+  const downloadEl = document.getElementById('download');
+  const musicInput = document.getElementById('music');
+
+  // State
+  let recorder, chunks = [];
+  let running = false;
+  let audioCtx, audioSource, mixedStream;
+  let width = 1280, height = 720, fps = 30;
+  let sceneDur = 6, motion = 'kenburns', bgStyle = 'gradient', fontSize = 36, transition = 'fade';
+  let scriptLines = [], imageUrls = [];
+  let currentScene = 0, frameInScene = 0, totalScenes = 0, framesPerScene = 0;
+
+  // Helpers
+  function parseRes(resStr){ const [w,h] = resStr.split('x').map(Number); return { w, h }; }
+  function setProgress(p){ bar.style.width = Math.max(0,Math.min(100,p))+'%'; }
+  function drawGradientBackground(t){
+    const g = ctx.createLinearGradient(0, 0, width, height);
+    const hue = (t*10) % 360;
+    g.addColorStop(0, `hsl(${hue},70%,20%)`);
+    g.addColorStop(1, `hsl(${(hue+90)%360},70%,30%)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,width,height);
+  }
+  function drawSolidBackground(){ ctx.fillStyle = '#0b0e1d'; ctx.fillRect(0,0,width,height); }
+
+  // Image cache
+  const cache = new Map();
+  async function getImage(url){
+    if (!url) return null;
+    if (cache.has(url)) return cache.get(url);
+    try {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.src = url;
+      await img.decode();
+      cache.set(url, img);
+      return img;
+    } catch(e){ return null; }
+  }
+
+  function drawImageWithMotion(img, t, style){
+    if (!img){ return; }
+    // Fit image to canvas with cover
+    const iw = img.width, ih = img.height;
+    const scale = Math.max(width/iw, height/ih);
+    let dx = (width - iw*scale)/2;
+    let dy = (height - ih*scale)/2;
+    let s = scale;
+
+    if (style === 'kenburns'){
+      const zoom = 1 + 0.05*Math.sin(t*0.5);
+      const panX = 20*Math.sin(t*0.3);
+      const panY = 20*Math.cos(t*0.25);
+      s *= zoom;
+      dx += panX; dy += panY;
+    } else if (style === 'pan'){
+      dx += 50*Math.sin(t*0.6); dy += 30*Math.cos(t*0.4);
+    } else if (style === 'zoom'){
+      const zoom = 1 + 0.1*Math.sin(t*0.8);
+      s *= zoom;
+    }
+    ctx.drawImage(img, 0,0, iw,ih, dx,dy, iw*s, ih*s);
+  }
+
+  function drawTextMultiLine(text, y0){
+    const pad = 32;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${fontSize}px system-ui, Segoe UI, Tahoma`;
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(40, y0 - 70, width-80, 140);
+    // Lines
+    const lines = wrapText(text, width-120);
+    let y = y0 - ((lines.length-1) * (fontSize+8))/2;
+    ctx.fillStyle = '#e9ecff';
+    lines.forEach(line=>{
+      ctx.fillText(line, width/2, y);
+      y += fontSize + 8;
+    });
+  }
+
+  function wrapText(text, maxWidth){
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words){
+      const test = line ? (line+' '+w) : w;
+      const m = ctx.measureText(test).width;
+      if (m > maxWidth){
+        if (line) lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function drawTransitionOverlay(style, progress){
+    if (style === 'fade'){
+      ctx.fillStyle = `rgba(0,0,0,${1-progress})`;
+      ctx.fillRect(0,0,width,height);
+    } else if (style === 'slide'){
+      const offset = Math.floor((1-progress)*width);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.translate(-offset, 0);
+      ctx.fillStyle = '#0b0e1d';
+      ctx.fillRect(0,0,width,height);
+      ctx.restore();
+    }
+  }
+
+  function drawTitleFrame(text, t){
+    drawGradientBackground(t);
+    drawTextMultiLine(text, height*0.5);
+  }
+
+  function drawCreditsFrame(text, t){
+    drawSolidBackground();
+    drawTextMultiLine(text, height*0.7);
+  }
+
+  async function prepareAudio(musicFile){
+    if (!musicFile) return null;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await musicFile.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(buf);
+    const source = audioCtx.createBufferSource();
+    source.buffer = decoded;
+    source.loop = true;
+    const dest = audioCtx.createMediaStreamDestination();
+    source.connect(dest);
+    source.connect(audioCtx.destination); // سماع أثناء المعاينة
+    audioSource = source;
+    return dest.stream;
+  }
+
+  function resetState(){
+    running = false;
+    chunks = [];
+    currentScene = 0; frameInScene = 0;
+    setProgress(0);
+    statusEl.textContent = 'جاهز.';
+    stopBtn.disabled = true;
+    startBtn.disabled = false;
+    downloadEl.style.display = 'none';
+  }
+
+  // Main
+  startBtn.addEventListener('click', async ()=>{
+    resetState();
+    const sText = document.getElementById('script').value.trim();
+    if (!sText){ alert('اكتب الوصف أولًا. كل سطر مشهد.'); return; }
+    scriptLines = sText.split('\n').map(l=>l.trim()).filter(Boolean);
+    imageUrls = document.getElementById('images').value.trim().split('\n').map(l=>l.trim()).filter(Boolean);
+
+    sceneDur = parseInt(document.getElementById('sceneDur').value || '6', 10);
+    const { w,h } = parseRes(document.getElementById('res').value);
+    width = w; height = h;
+    fps = parseInt(document.getElementById('fps').value || '30', 10);
+    motion = document.getElementById('motion').value;
+    bgStyle = document.getElementById('bgStyle').value;
+    fontSize = parseInt(document.getElementById('fontSize').value || '36', 10);
+    transition = document.getElementById('transition').value;
+
+    totalScenes = scriptLines.length + 2; // عنوان + مشاهد + اعتمادات
+    framesPerScene = Math.max(1, Math.floor(sceneDur * fps));
+    canvas.width = width; canvas.height = height;
+
+    // Parse lines into {text, imgUrl}
+    const scenes = [];
+    let extraImgIndex = 0;
+    for (const line of scriptLines){
+      const parts = line.split('|');
+      const text = parts[0].trim();
+      const imgUrl = (parts[1] ? parts[1].trim() : (imageUrls[extraImgIndex++] || '') );
+      scenes.push({ text, imgUrl });
+    }
+
+    // Preload images
+    statusEl.textContent = 'تحميل الصور...';
+    for (let i=0;i<scenes.length;i++){
+      scenes[i].img = scenes[i].imgUrl ? await getImage(scenes[i].imgUrl) : null;
+    }
+
+    // Prepare audio
+    let audioStream = null;
+    const musicFile = musicInput.files && musicInput.files[0] ? musicInput.files[0] : null;
+    if (musicFile){
+      statusEl.textContent = 'تحضير الصوت...';
+      audioStream = await prepareAudio(musicFile);
+    }
+
+    // Canvas stream
+    const canvasStream = canvas.captureStream(fps);
+    mixedStream = new MediaStream();
+
+    // Add tracks
+    canvasStream.getVideoTracks().forEach(t=> mixedStream.addTrack(t));
+    if (audioStream){
+      audioStream.getAudioTracks().forEach(t=> mixedStream.addTrack(t));
+      audioSource.start();
+    }
+
+    // Recorder
+    const codec = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm;codecs=vp8';
+    recorder = new MediaRecorder(mixedStream, { mimeType: codec, videoBitsPerSecond: 6_000_000 });
+    recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = ()=>{
+      const blob = new Blob(chunks, { type: codec });
+      const url = URL.createObjectURL(blob);
+      downloadEl.href = url;
+      downloadEl.style.display = 'inline-block';
+      statusEl.textContent = 'اكتمل. يمكنك التنزيل.';
+    };
+
+    running = true;
+    stopBtn.disabled = false;
+    startBtn.disabled = true;
+    statusEl.textContent = 'تسجيل الفيديو...';
+
+    recorder.start();
+
+    // Render loop
+    let globalFrame = 0;
+    const totalFrames = framesPerScene * totalScenes;
+    const titleText = 'فيديو أنميشن تلقائي';
+    const creditsText = 'تم الإنشاء عبر Canvas + MediaRecorder';
+
+    function renderFrame(){
+      if (!running) return;
+      const t = globalFrame / fps;
+
+      // Determine which scene
+      const sceneIndex = Math.floor(globalFrame / framesPerScene);
+      const frameIn = globalFrame % framesPerScene;
+      const progressGlobal = Math.floor((globalFrame / totalFrames) * 100);
+      setProgress(progressGlobal);
+
+      ctx.clearRect(0,0,width,height);
+
+      // Title
+      if (sceneIndex === 0){
+        drawTitleFrame(titleText, t);
+        drawTransitionOverlay(transition, Math.min(1, frameIn / (fps*0.8)));
+      }
+      // Credits
+      else if (sceneIndex === totalScenes - 1){
+        drawCreditsFrame(creditsText, t);
+        drawTransitionOverlay(transition, Math.min(1, frameIn / (fps*0.8)));
+      }
+      // Normal scenes
+      else {
+        const sc = scenes[sceneIndex - 1];
+
+        // Background
+        if (bgStyle === 'gradient') drawGradientBackground(t);
+        else if (bgStyle === 'solid') drawSolidBackground();
+        else if (bgStyle === 'image') {
+          drawSolidBackground();
+          drawImageWithMotion(sc.img, t, motion);
+        }
+
+        // If bgStyle is not image, still draw image softly if available
+        if (bgStyle !== 'image' && sc.img){
+          ctx.save();
+          ctx.globalAlpha = 0.25;
+          drawImageWithMotion(sc.img, t, motion);
+          ctx.restore();
+        }
+
+        // Text
+        drawTextMultiLine(sc.text, height*0.8);
+
+        // Transition in/out
+        const inProg = Math.min(1, frameIn / (fps*0.6));
+        const outProg = Math.min(1, (framesPerScene - frameIn) / (fps*0.6));
+        if (transition !== 'none'){
+          ctx.save();
+          ctx.globalAlpha = Math.min(inProg, outProg);
+          ctx.restore();
+        }
+      }
+
+      globalFrame++;
+      if (globalFrame < totalFrames) {
+        requestAnimationFrame(renderFrame);
+      } else {
+        // End
+        stopRecording();
+      }
+    }
+
+    function stopRecording(){
+      if (!running) return;
+      running = false;
+      stopBtn.disabled = true;
+      try { recorder.stop(); } catch(e){}
+      if (audioSource){ try { audioSource.stop(); } catch(e){} }
+      statusEl.textContent = 'جارٍ إنهاء التسجيل...';
+    }
+
+    stopBtn.onclick = stopRecording;
+
+    // Start loop
+    renderFrame();
+  });
+
+})();
+</script>
+</body>
+</html>
